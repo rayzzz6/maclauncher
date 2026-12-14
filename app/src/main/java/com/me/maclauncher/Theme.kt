@@ -1,9 +1,13 @@
 package com.me.maclauncher
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme = darkColorScheme(
@@ -34,15 +38,24 @@ private val LightColorScheme = lightColorScheme(
     outline = Color(0x40000000)
 )
 
+private val LocalMacColors = staticCompositionLocalOf { DarkColorScheme }
+
+object MacLauncherTheme {
+    val colorScheme: ColorScheme
+        @Composable get() = LocalMacColors.current
+}
+
 @Composable
 fun MacLauncherTheme(
-    darkTheme: Boolean = true, // Default to dark for desktop launcher
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = androidx.compose.material3.Typography(),
-        content = content
-    )
+    val colors = if (darkTheme) DarkColorScheme else LightColorScheme
+    CompositionLocalProvider(LocalMacColors provides colors) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = Typography(),
+            content = content
+        )
+    }
 }
