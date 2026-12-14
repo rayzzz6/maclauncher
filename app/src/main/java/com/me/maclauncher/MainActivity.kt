@@ -1,16 +1,4 @@
 package com.me.maclauncher
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.geometry.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.*
-import androidx.compose.ui.text.*
-import androidx.compose.ui.unit.*
 
 import android.content.Context
 import android.content.Intent
@@ -19,21 +7,48 @@ import android.os.BatteryManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@ExperimentalMaterial3Api
-class MainActivity : ComponentActivity() {
+private val PanelColor = Color(0xCC1E1E1E)
 
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -47,46 +62,37 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun DesktopScreen() {
-    val timeDate by remember { mutableStateOf(TimeDateState()) }
-    val batteryLevel by remember { mutableStateOf(BatteryState()) }
+    val context = LocalContext.current
+    var time by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf("") }
+    var level by remember { mutableIntStateOf(100) }
+    var charging by remember { mutableStateOf(false) }
 
-    // Update time/date every second
-    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-
-    androidx.compose.runtime.LaunchedEffect(lifecycleOwner.lifecycle) {
-        val job = lifecycleOwner.lifecycleScope.launch {
-            while (true) {
-                timeDate.update()
-                batteryLevel.update(context)
-                kotlinx.coroutines.delay(1000)
-            }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = Date()
+            time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+            date = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(now)
+            val (l, c) = readBattery(context)
+            level = l
+            charging = c
+            delay(1000)
         }
-        onDispose { job.cancel() }
     }
 
     Box(
-        modifier = androidx.compose.ui.Modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(MacLauncherTheme.colorScheme.background)
     ) {
-        // Full-screen dark wallpaper/background
-        Box(
-            modifier = androidx.compose.ui.Modifier
-                .fillMaxSize()
-                .background(MacLauncherTheme.colorScheme.background)
-        )
-
-        // Top Panel
         TopPanel(
-            timeText = timeDate.time,
-            dateText = timeDate.date,
-            batteryLevel = batteryLevel.level,
-            isCharging = batteryLevel.isCharging
+            timeText = time,
+            dateText = date,
+            batteryLevel = level,
+            isCharging = charging,
+            modifier = Modifier.align(Alignment.TopCenter)
         )
-
-        // Bottom Dock Placeholder
-        DockPlaceholder()
+        DockPlaceholder(modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -95,40 +101,33 @@ fun TopPanel(
     timeText: String,
     dateText: String,
     batteryLevel: Int,
-    isCharging: Boolean
+    isCharging: Boolean,
+    modifier: Modifier = Modifier
 ) {
-    androidx.compose.material3.Surface(
-        modifier = androidx.compose.ui.Modifier
-            .fillMaxWidth()
-            .height(48.dp),
-        color = androidx.compose.ui.graphics.Color(0xE0FFFFFF),
-        tonalElevation = 0.dp
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = PanelColor
     ) {
-        androidx.compose.foundation.layout.Row(
-            modifier = androidx.compose.ui.Modifier
+        Row(
+            modifier = Modifier
+                .statusBarsPadding()
+                .height(40.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Time
-            androidx.compose.material3.Text(
+            Text(
                 text = timeText,
                 fontSize = 14.sp,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                color = MacLauncherTheme.colorScheme.onSurface,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
+                fontFamily = FontFamily.Monospace,
+                color = MacLauncherTheme.colorScheme.onSurface
             )
-
-            // Center: Date
-            androidx.compose.material3.Text(
+            Text(
                 text = dateText,
                 fontSize = 13.sp,
-                color = MacLauncherTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
+                color = MacLauncherTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
-
-            // Right: Battery
             BatteryIndicator(level = batteryLevel, isCharging = isCharging)
         }
     }
@@ -136,122 +135,92 @@ fun TopPanel(
 
 @Composable
 fun BatteryIndicator(level: Int, isCharging: Boolean) {
-    val batteryColor = if (level <= 15) androidx.compose.ui.graphics.Color.Red else MacLauncherTheme.colorScheme.onSurface
+    val batteryColor =
+        if (level <= 15) Color.Red else MacLauncherTheme.colorScheme.onSurface
+    val boltColor = MacLauncherTheme.colorScheme.background
 
-    androidx.compose.foundation.layout.Row(
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Battery icon
-        androidx.compose.ui.graphics.Canvas(
-            modifier = androidx.compose.ui.Modifier.size(24.dp, 14.dp)
-        ) {
-            val strokeWidth = 1.5f
-            val cornerRadius = 2f
-            val inset = strokeWidth / 2
-            val width = size.width
-            val height = size.height
-            val terminalWidth = 2f
-            val terminalHeight = 6f
-            val terminalX = width - terminalWidth
-            val terminalY = (height - terminalHeight) / 2
+        Canvas(modifier = Modifier.size(26.dp, 14.dp)) {
+            val stroke = 1.5.dp.toPx()
+            val termW = 2.dp.toPx()
+            val termH = size.height * 0.4f
+            val bodyW = size.width - termW
+            val h = size.height
+            val oneDp = 1.dp.toPx()
 
-            // Battery body
-            val bodyRect = androidx.compose.ui.graphics.Rect(
-                left = inset,
-                top = inset,
-                right = width - terminalWidth - inset,
-                bottom = height - inset
-            )
+            // Body outline
             drawRoundRect(
                 color = batteryColor,
-                topLeftCornerRadius = cornerRadius,
-                topRightCornerRadius = cornerRadius,
-                bottomLeftCornerRadius = cornerRadius,
-                bottomRightCornerRadius = cornerRadius,
-                style = androidx.compose.ui.graphics.Stroke(width = strokeWidth),
-                size = bodyRect.size,
-                topLeft = bodyRect.topLeft
+                topLeft = Offset(stroke / 2, stroke / 2),
+                size = Size(bodyW - stroke, h - stroke),
+                cornerRadius = CornerRadius(3.dp.toPx()),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
             )
 
-            // Battery terminal
-            val terminalRect = androidx.compose.ui.graphics.Rect(
-                left = terminalX,
-                top = terminalY,
-                right = terminalX + terminalWidth,
-                bottom = terminalY + terminalHeight
-            )
+            // Terminal nub
             drawRoundRect(
                 color = batteryColor,
-                cornerRadius = 1f,
-                style = androidx.compose.ui.graphics.Fill,
-                size = terminalRect.size,
-                topLeft = terminalRect.topLeft
+                topLeft = Offset(bodyW, (h - termH) / 2),
+                size = Size(termW, termH),
+                cornerRadius = CornerRadius(oneDp)
             )
 
-            // Battery fill level
-            if (level > 0) {
-                val fillWidth = ((bodyRect.width() - 2) * level / 100).coerceAtLeast(2f)
-                val fillRect = androidx.compose.ui.graphics.Rect(
-                    left = bodyRect.left + 1,
-                    top = bodyRect.top + 1,
-                    right = bodyRect.left + 1 + fillWidth,
-                    bottom = bodyRect.bottom - 1
-                )
+            // Fill level
+            val pad = stroke + oneDp
+            val fillW = (bodyW - pad * 2) * level.coerceIn(0, 100) / 100f
+            if (fillW > 0f) {
                 drawRoundRect(
                     color = batteryColor,
-                    topLeftCornerRadius = cornerRadius - 0.5f,
-                    topRightCornerRadius = if (fillWidth > bodyRect.width() - 4) cornerRadius - 0.5f else 0f,
-                    bottomLeftCornerRadius = cornerRadius - 0.5f,
-                    bottomRightCornerRadius = if (fillWidth > bodyRect.width() - 4) cornerRadius - 0.5f else 0f,
-                    style = androidx.compose.ui.graphics.Fill,
-                    size = fillRect.size,
-                    topLeft = fillRect.topLeft
+                    topLeft = Offset(pad, pad),
+                    size = Size(fillW, h - pad * 2),
+                    cornerRadius = CornerRadius(oneDp)
                 )
             }
 
-            // Charging indicator
+            // Charging bolt
             if (isCharging) {
-                val boltPath = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(width * 0.3f, height * 0.2f)
-                    lineTo(width * 0.55f, height * 0.55f)
-                    lineTo(width * 0.4f, height * 0.55f)
-                    lineTo(width * 0.7f, height * 0.85f)
-                    lineTo(width * 0.45f, height * 0.5f)
-                    lineTo(width * 0.6f, height * 0.5f)
+                val cx = bodyW / 2
+                val bolt = Path().apply {
+                    moveTo(cx + oneDp, h * 0.15f)
+                    lineTo(cx - 3 * oneDp, h * 0.55f)
+                    lineTo(cx, h * 0.55f)
+                    lineTo(cx - oneDp, h * 0.85f)
+                    lineTo(cx + 3 * oneDp, h * 0.45f)
+                    lineTo(cx, h * 0.45f)
                     close()
                 }
-                drawPath(boltPath, batteryColor, style = androidx.compose.ui.graphics.Fill)
+                drawPath(bolt, boltColor)
             }
         }
 
-        // Battery percentage text
-        androidx.compose.material3.Text(
+        Text(
             text = "$level%",
             fontSize = 12.sp,
             color = batteryColor,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+            fontFamily = FontFamily.Monospace
         )
     }
 }
 
 @Composable
-fun DockPlaceholder() {
-    androidx.compose.material3.Surface(
-        modifier = androidx.compose.ui.Modifier
+fun DockPlaceholder(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 24.dp, start = 24.dp, end = 24.dp)
+            .navigationBarsPadding()
+            .padding(bottom = 16.dp, start = 24.dp, end = 24.dp)
             .height(80.dp),
-        color = androidx.compose.ui.graphics.Color(0xE0FFFFFF),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-        tonalElevation = 0.dp
+        color = PanelColor,
+        shape = RoundedCornerShape(28.dp)
     ) {
-        androidx.compose.foundation.layout.Box(
-            modifier = androidx.compose.ui.Modifier
-                .fillMaxSize(),
-            contentAlignment = androidx.compose.ui.Alignment.Center
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
         ) {
-            androidx.compose.material3.Text(
+            Text(
                 text = "Dock (empty placeholder)",
                 fontSize = 14.sp,
                 color = MacLauncherTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -260,31 +229,13 @@ fun DockPlaceholder() {
     }
 }
 
-data class TimeDateState(
-    var time: String = "",
-    var date: String = ""
-) {
-    fun update() {
-        val now = Date()
-        time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-        date = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(now)
-    }
-}
-
-data class BatteryState(
-    var level: Int = 100,
-    var isCharging: Boolean = false
-) {
-    fun update(context: Context) {
-        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-        val batteryStatus = context.registerReceiver(null, filter)
-        if (batteryStatus != null) {
-            level = batteryStatus.getIntExtra(BatteryManager.EXTRA_LEVEL, 100)
-            val scale = batteryStatus.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            level = (level * 100 / scale).coerceIn(0, 100)
-            val status = batteryStatus.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                         status == BatteryManager.BATTERY_STATUS_FULL
-        }
-    }
+private fun readBattery(context: Context): Pair<Int, Boolean> {
+    val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        ?: return 100 to false
+    val raw = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, 100)
+    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+        status == BatteryManager.BATTERY_STATUS_FULL
+    return (raw * 100 / scale).coerceIn(0, 100) to charging
 }
